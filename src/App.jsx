@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import SiteLayout from './layouts/SiteLayout.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
 import HomePage from './pages/HomePage.jsx'
 import MembershipsPage from './pages/MembershipsPage.jsx'
 import ClassesPage from './pages/ClassesPage.jsx'
@@ -19,8 +20,18 @@ export default function App() {
         <Route path="/trainers" element={<TrainersPage />} />
         <Route path="/contact" element={<ContactPage />} />
       </Route>
+
       <Route path="/admin/login" element={<AdminLoginPage />} />
-      <Route path="/admin" element={<AdminPage />} />
+
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute>
+            <AdminPage />
+          </ProtectedRoute>
+        }
+      />
+
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

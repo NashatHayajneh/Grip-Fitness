@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../services/supabase'
 
@@ -8,23 +8,12 @@ export default function AdminPage() {
   const [inquiries, setInquiries] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
 
   useEffect(() => {
-    checkSessionAndLoad()
+    loadInquiries()
   }, [])
-
-  async function checkSessionAndLoad() {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-
-    if (!session) {
-      navigate('/admin/login')
-      return
-    }
-
-    await loadInquiries()
-  }
 
   async function loadInquiries() {
     setIsLoading(true)
@@ -72,81 +61,181 @@ export default function AdminPage() {
     navigate('/admin/login')
   }
 
-  return (
-    <main>
-      <header>
-        <h1>Grip Fitness Admin</h1>
+  const stats = useMemo(() => {
+    return {
+      total: inquiries.length,
+      new: inquiries.filter((inquiry) => inquiry.status === 'new').length,
+      contacted: inquiries.filter((inquiry) => inquiry.status === 'contacted').length,
+      joined: inquiries.filter((inquiry) => inquiry.status === 'joined').length,
+    }
+  }, [inquiries])
 
-        <button onClick={handleLogout}>
+  const filteredInquiries = useMemo(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase()
+
+    return inquiries.filter((inquiry) => {
+      const matchesSearch =
+        !normalizedSearch ||
+        inquiry.full_name.toLowerCase().includes(normalizedSearch) ||
+        inquiry.phone.toLowerCase().includes(normalizedSearch) ||
+        (inquiry.email || '').toLowerCase().includes(normalizedSearch)
+
+      const matchesStatus =
+        statusFilter === 'all' || inquiry.status === statusFilter
+
+      return matchesSearch && matchesStatus
+    })
+  }, [inquiries, searchTerm, statusFilter])
+
+  return (
+    <main className="admin-shell">
+      <section className="admin-topbar">
+        <div>
+          <p className="admin-eyebrow">Grip Fitness</p>
+          <h1>Membership Dashboard</h1>
+          <p className="admin-subtitle">
+            Manage incoming membership inquiries and track their progress.
+          </p>
+        </div>
+
+        <button
+          className="admin-secondary-button"
+          onClick={handleLogout}
+        >
           Sign Out
         </button>
-      </header>
+      </section>
 
-      <section>
-        <h2>Membership Inquiries</h2>
+      <section className="admin-stats">
+        <article className="admin-stat-card">
+          <span>Total inquiries</span>
+          <strong>{stats.total}</strong>
+        </article>
 
-        {isLoading && <p>Loading inquiries...</p>}
+        <article className="admin-stat-card">
+          <span>New</span>
+          <strong>{stats.new}</strong>
+        </article>
+
+        <article className="admin-stat-card">
+          <span>Contacted</span>
+          <strong>{stats.contacted}</strong>
+        </article>
+
+        <article className="admin-stat-card">
+          <span>Joined</span>
+          <strong>{stats.joined}</strong>
+        </article>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-header">
+          <div>
+            <h2>Membership Inquiries</h2>
+            <p>{filteredInquiries.length} result(s)</p>
+          </div>
+
+          <div className="admin-filters">
+            <input
+              type="search"
+              placeholder="Search name, phone, email..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="all">All statuses</option>
+              <option value="new">New</option>
+              <option value="contacted">Contacted</option>
+              <option value="joined">Joined</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+        </div>
+
+        {isLoading && (
+          <p className="admin-state-message">
+            Loading inquiries...
+          </p>
+        )}
 
         {errorMessage && (
-          <p role="alert">
+          <p
+            className="admin-state-message admin-error"
+            role="alert"
+          >
             {errorMessage}
           </p>
         )}
 
-        {!isLoading && !errorMessage && inquiries.length === 0 && (
-          <p>No membership inquiries yet.</p>
+        {!isLoading && !errorMessage && filteredInquiries.length === 0 && (
+          <p className="admin-state-message">
+            No matching inquiries found.
+          </p>
         )}
 
-        {!isLoading && inquiries.length > 0 && (
-          <div>
-            {inquiries.map((inquiry) => (
-              <article key={inquiry.id}>
-                <h3>{inquiry.full_name}</h3>
+        {!isLoading && filteredInquiries.length > 0 && (
+          <div className="admin-table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Contact</th>
+                  <th>Plan</th>
+                  <th>Status</th>
+                  <th>Submitted</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
 
-                <p>
-                  <strong>Phone:</strong> {inquiry.phone}
-                </p>
+              <tbody>
+                {filteredInquiries.map((inquiry) => (
+                  <tr key={inquiry.id}>
+                    <td>
+                      <strong>{inquiry.full_name}</strong>
+                    </td>
 
-                <p>
-                  <strong>Email:</strong>{' '}
-                  {inquiry.email || 'Not provided'}
-                </p>
+                    <td>
+                      <div className="admin-contact-cell">
+                        <span>{inquiry.phone}</span>
+                        <small>{inquiry.email || 'No email'}</small>
+                      </div>
+                    </td>
 
-                <p>
-                  <strong>Plan:</strong>{' '}
-                  {inquiry.membership_plan}
-                </p>
+                    <td>{inquiry.membership_plan}</td>
 
-                <div>
-                  <strong>Status:</strong>{' '}
+                    <td>
+                      <select
+                        className={`admin-status admin-status-${inquiry.status}`}
+                        value={inquiry.status}
+                        onChange={(event) =>
+                          handleStatusChange(
+                            inquiry.id,
+                            event.target.value
+                          )
+                        }
+                      >
+                        <option value="new">New</option>
+                        <option value="contacted">Contacted</option>
+                        <option value="joined">Joined</option>
+                        <option value="closed">Closed</option>
+                      </select>
+                    </td>
 
-                  <select
-                    value={inquiry.status}
-                    onChange={(event) =>
-                      handleStatusChange(
-                        inquiry.id,
-                        event.target.value
-                      )
-                    }
-                  >
-                    <option value="new">New</option>
-                    <option value="contacted">Contacted</option>
-                    <option value="joined">Joined</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                </div>
+                    <td>
+                      {new Date(inquiry.created_at).toLocaleString()}
+                    </td>
 
-                <p>
-                  <strong>Notes:</strong>{' '}
-                  {inquiry.notes || 'None'}
-                </p>
-
-                <p>
-                  <strong>Submitted:</strong>{' '}
-                  {new Date(inquiry.created_at).toLocaleString()}
-                </p>
-              </article>
-            ))}
+                    <td>
+                      {inquiry.notes || '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
