@@ -8,6 +8,8 @@ import TrainersPage from './pages/TrainersPage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import AdminLoginPage from './pages/AdminLoginPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
+import AdminMembershipPlansPage from './pages/AdminMembershipPlansPage.jsx'
+import AdminPromotionsPage from './pages/AdminPromotionsPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 
 export default function App() {
@@ -28,6 +30,24 @@ export default function App() {
         element={
           <ProtectedRoute>
             <AdminPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/membership-plans"
+        element={
+          <ProtectedRoute>
+            <AdminMembershipPlansPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/promotions"
+        element={
+          <ProtectedRoute>
+            <AdminPromotionsPage />
           </ProtectedRoute>
         }
       />
