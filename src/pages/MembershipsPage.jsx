@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createMembershipInquiry } from '../services/membershipService'
 import { getActiveMembershipPlans } from '../services/membershipPlanService'
+import { getActivePromotions } from '../services/promotionService'
 
 export default function MembershipsPage() {
   const [plans, setPlans] = useState([])
-  const [isLoadingPlans, setIsLoadingPlans] = useState(true)
+  const [promotions, setPromotions] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
   const [plansError, setPlansError] = useState('')
 
   const [formData, setFormData] = useState({
@@ -20,21 +22,26 @@ export default function MembershipsPage() {
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
-    loadPlans()
+    loadMembershipContent()
   }, [])
 
-  async function loadPlans() {
-    setIsLoadingPlans(true)
+  async function loadMembershipContent() {
+    setIsLoading(true)
     setPlansError('')
 
     try {
-      const data = await getActiveMembershipPlans()
-      setPlans(data)
+      const [plansData, promotionsData] = await Promise.all([
+        getActiveMembershipPlans(),
+        getActivePromotions(),
+      ])
+
+      setPlans(plansData)
+      setPromotions(promotionsData)
     } catch (error) {
-      console.error('Membership plans error:', error)
-      setPlansError('Could not load membership plans.')
+      console.error('Membership content error:', error)
+      setPlansError('Could not load membership information.')
     } finally {
-      setIsLoadingPlans(false)
+      setIsLoading(false)
     }
   }
 
@@ -89,6 +96,12 @@ export default function MembershipsPage() {
     }
   }
 
+  function getPromotionsForPlan(planId) {
+    return promotions.filter(
+      (promotion) => promotion.membership_plan_id === planId
+    )
+  }
+
   return (
     <main>
       <section>
@@ -102,7 +115,7 @@ export default function MembershipsPage() {
       <section>
         <h2>Membership Plans</h2>
 
-        {isLoadingPlans && <p>Loading membership plans...</p>}
+        {isLoading && <p>Loading membership plans...</p>}
 
         {plansError && (
           <p role="alert">
@@ -110,18 +123,19 @@ export default function MembershipsPage() {
           </p>
         )}
 
-        {!isLoadingPlans && !plansError && plans.length === 0 && (
+        {!isLoading && !plansError && plans.length === 0 && (
           <p>No membership plans are currently available.</p>
         )}
 
-        {!isLoadingPlans && plans.length > 0 && (
+        {!isLoading && plans.length > 0 && (
           <div>
             {plans.map((plan) => {
-              const paidFreezes =
-                Math.max(
-                  0,
-                  plan.freeze_limit - plan.free_freezes
-                )
+              const paidFreezes = Math.max(
+                0,
+                plan.freeze_limit - plan.free_freezes
+              )
+
+              const planPromotions = getPromotionsForPlan(plan.id)
 
               return (
                 <article key={plan.id}>
@@ -134,6 +148,30 @@ export default function MembershipsPage() {
                   </p>
 
                   <p>{plan.description}</p>
+
+                  {planPromotions.length > 0 && (
+                    <div>
+                      {planPromotions.map((promotion) => (
+                        <div key={promotion.id}>
+                          <p>
+                            <strong>{promotion.title}</strong>
+                          </p>
+
+                          <p>{promotion.description}</p>
+
+                          <p>
+                            Promo price:{' '}
+                            <strong>
+                              {Number(
+                                promotion.promo_price_per_person
+                              ).toFixed(0)}{' '}
+                              JOD per person
+                            </strong>
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {plan.freeze_limit > 0 ? (
                     <div>
@@ -155,7 +193,10 @@ export default function MembershipsPage() {
                           {paidFreezes} additional freeze
                           {paidFreezes !== 1 ? 's' : ''}{' '}
                           available for{' '}
-                          {Number(plan.paid_freeze_price).toFixed(0)} JOD each.
+                          {Number(
+                            plan.paid_freeze_price
+                          ).toFixed(0)}{' '}
+                          JOD each.
                         </p>
                       )}
 
@@ -240,7 +281,7 @@ export default function MembershipsPage() {
               value={formData.membershipPlan}
               onChange={handleChange}
               required
-              disabled={isLoadingPlans || plans.length === 0}
+              disabled={isLoading || plans.length === 0}
             >
               <option value="">
                 Select a membership
@@ -286,7 +327,7 @@ export default function MembershipsPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting || isLoadingPlans}
+            disabled={isSubmitting || isLoading}
           >
             {isSubmitting
               ? 'Submitting...'
