@@ -56,6 +56,27 @@ export default function AdminPage() {
     )
   }
 
+  async function handleAdminNotesSave(id, adminNotes) {
+    const { error } = await supabase
+      .from('membership_inquiries')
+      .update({ admin_notes: adminNotes || null })
+      .eq('id', id)
+
+    if (error) {
+      console.error(error)
+      setErrorMessage('Could not save admin notes.')
+      return
+    }
+
+    setInquiries((current) =>
+      current.map((inquiry) =>
+        inquiry.id === id
+          ? { ...inquiry, admin_notes: adminNotes }
+          : inquiry
+      )
+    )
+  }
+
   async function handleLogout() {
     await supabase.auth.signOut()
     navigate('/admin/login')
@@ -65,7 +86,9 @@ export default function AdminPage() {
     return {
       total: inquiries.length,
       new: inquiries.filter((inquiry) => inquiry.status === 'new').length,
-      contacted: inquiries.filter((inquiry) => inquiry.status === 'contacted').length,
+      contacted: inquiries.filter(
+        (inquiry) => inquiry.status === 'contacted'
+      ).length,
       joined: inquiries.filter((inquiry) => inquiry.status === 'joined').length,
     }
   }, [inquiries])
@@ -92,7 +115,9 @@ export default function AdminPage() {
       <section className="admin-topbar">
         <div>
           <p className="admin-eyebrow">Grip Fitness</p>
+
           <h1>Membership Dashboard</h1>
+
           <p className="admin-subtitle">
             Manage incoming membership inquiries and track their progress.
           </p>
@@ -171,11 +196,13 @@ export default function AdminPage() {
           </p>
         )}
 
-        {!isLoading && !errorMessage && filteredInquiries.length === 0 && (
-          <p className="admin-state-message">
-            No matching inquiries found.
-          </p>
-        )}
+        {!isLoading &&
+          !errorMessage &&
+          filteredInquiries.length === 0 && (
+            <p className="admin-state-message">
+              No matching inquiries found.
+            </p>
+          )}
 
         {!isLoading && filteredInquiries.length > 0 && (
           <div className="admin-table-wrapper">
@@ -187,52 +214,19 @@ export default function AdminPage() {
                   <th>Plan</th>
                   <th>Status</th>
                   <th>Submitted</th>
-                  <th>Notes</th>
+                  <th>Customer Notes</th>
+                  <th>Admin Notes</th>
                 </tr>
               </thead>
 
               <tbody>
                 {filteredInquiries.map((inquiry) => (
-                  <tr key={inquiry.id}>
-                    <td>
-                      <strong>{inquiry.full_name}</strong>
-                    </td>
-
-                    <td>
-                      <div className="admin-contact-cell">
-                        <span>{inquiry.phone}</span>
-                        <small>{inquiry.email || 'No email'}</small>
-                      </div>
-                    </td>
-
-                    <td>{inquiry.membership_plan}</td>
-
-                    <td>
-                      <select
-                        className={`admin-status admin-status-${inquiry.status}`}
-                        value={inquiry.status}
-                        onChange={(event) =>
-                          handleStatusChange(
-                            inquiry.id,
-                            event.target.value
-                          )
-                        }
-                      >
-                        <option value="new">New</option>
-                        <option value="contacted">Contacted</option>
-                        <option value="joined">Joined</option>
-                        <option value="closed">Closed</option>
-                      </select>
-                    </td>
-
-                    <td>
-                      {new Date(inquiry.created_at).toLocaleString()}
-                    </td>
-
-                    <td>
-                      {inquiry.notes || '—'}
-                    </td>
-                  </tr>
+                  <InquiryRow
+                    key={inquiry.id}
+                    inquiry={inquiry}
+                    onStatusChange={handleStatusChange}
+                    onAdminNotesSave={handleAdminNotesSave}
+                  />
                 ))}
               </tbody>
             </table>
@@ -240,5 +234,113 @@ export default function AdminPage() {
         )}
       </section>
     </main>
+  )
+}
+
+function InquiryRow({
+  inquiry,
+  onStatusChange,
+  onAdminNotesSave,
+}) {
+  const [adminNotes, setAdminNotes] = useState(
+    inquiry.admin_notes || ''
+  )
+
+  const [isSavingNotes, setIsSavingNotes] = useState(false)
+  const [notesSaved, setNotesSaved] = useState(false)
+
+  async function handleSaveNotes() {
+    setIsSavingNotes(true)
+    setNotesSaved(false)
+
+    await onAdminNotesSave(
+      inquiry.id,
+      adminNotes.trim()
+    )
+
+    setIsSavingNotes(false)
+    setNotesSaved(true)
+
+    setTimeout(() => {
+      setNotesSaved(false)
+    }, 2000)
+  }
+
+  return (
+    <tr>
+      <td>
+        <strong>{inquiry.full_name}</strong>
+      </td>
+
+      <td>
+        <div className="admin-contact-cell">
+          <span>{inquiry.phone}</span>
+          <small>{inquiry.email || 'No email'}</small>
+        </div>
+      </td>
+
+      <td>
+        {inquiry.membership_plan}
+      </td>
+
+      <td>
+        <select
+          className={`admin-status admin-status-${inquiry.status}`}
+          value={inquiry.status}
+          onChange={(event) =>
+            onStatusChange(
+              inquiry.id,
+              event.target.value
+            )
+          }
+        >
+          <option value="new">New</option>
+          <option value="contacted">Contacted</option>
+          <option value="joined">Joined</option>
+          <option value="closed">Closed</option>
+        </select>
+      </td>
+
+      <td>
+        {new Date(
+          inquiry.created_at
+        ).toLocaleString()}
+      </td>
+
+      <td>
+        {inquiry.notes || '—'}
+      </td>
+
+      <td>
+        <div className="admin-notes-cell">
+          <textarea
+            value={adminNotes}
+            onChange={(event) =>
+              setAdminNotes(event.target.value)
+            }
+            placeholder="Add private staff notes..."
+            rows="3"
+          />
+
+          <div className="admin-notes-actions">
+            <button
+              type="button"
+              onClick={handleSaveNotes}
+              disabled={isSavingNotes}
+            >
+              {isSavingNotes
+                ? 'Saving...'
+                : 'Save Notes'}
+            </button>
+
+            {notesSaved && (
+              <small>
+                Saved
+              </small>
+            )}
+          </div>
+        </div>
+      </td>
+    </tr>
   )
 }
