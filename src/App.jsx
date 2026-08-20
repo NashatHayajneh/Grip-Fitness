@@ -10,6 +10,8 @@ import AdminLoginPage from './pages/AdminLoginPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import AdminMembershipPlansPage from './pages/AdminMembershipPlansPage.jsx'
 import AdminPromotionsPage from './pages/AdminPromotionsPage.jsx'
+import AdminClassesPage from './pages/AdminClassesPage.jsx'
+import AdminTrainersPage from './pages/AdminTrainersPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 
 export default function App() {
@@ -48,6 +50,24 @@ export default function App() {
         element={
           <ProtectedRoute>
             <AdminPromotionsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/classes"
+        element={
+          <ProtectedRoute>
+            <AdminClassesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/trainers"
+        element={
+          <ProtectedRoute>
+            <AdminTrainersPage />
           </ProtectedRoute>
         }
       />
